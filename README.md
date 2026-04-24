@@ -15,19 +15,50 @@ re-exports from `@react-navigation/native`), `@react-navigation/native` **7.2.2*
 
 ## What you should see
 
-- **Healthy bundle:** top banner shows `typeof … (from @react-navigation/native): function`,
-  `same reference: true` (or false depending on deduping), and the stack **Home** screen works.
-- **Reproduced issue:** first line shows **`undefined`**, core is still **`function`**, then the app
-  may crash when native stack mounts.
+- **Healthy bundle:** lines for `@react-navigation/native` and **`native-repro-alias`** show
+  **`function`**, core is **`function`**, and the stack **Home** screen works. **`native === core`**
+  and **`native === alias`** can both be **`true`**: that means one coherent module graph (normal).
+  **`native === alias` false** means Metro loaded two different instances for the two package names
+  (a situation where some monorepo bugs show up more often).
+- **Reproduced issue:** the primary native line shows **`undefined`** (alias may differ), core is
+  still **`function`**, then the app may crash when native stack mounts.
 
-`src/NavigationProviderProbe.ts` performs the two imports and returns `typeof` plus reference equality.
+`src/NavigationProviderProbe.ts` imports `NavigationProvider` from **core**, **`@react-navigation/native`**, and
+**`@react-navigation/native-repro-alias`** (a second physical install via the `npm:` alias in `package.json`).
+`src/pullDuplicateNative.ts` is imported from **`index.js`** so Metro always pulls that duplicate into the graph.
 
 ## Metro layout
 
-`metro.config.js` watches the **parent** `contribs/` folder, disables hierarchical lookup, and sets
-`nodeModulesPaths` / `extraNodeModules` similar to a small monorepo. That increases the chance the
-resolver hits the failure mode; if your machine shows `function` everywhere, try nesting the app
-deeper in a workspace or aligning versions with the project where you first saw the bug.
+By default this app uses a **stricter** resolver (`disableHierarchicalLookup`, package exports, optional
+`contribs/node_modules` on the path) and watches **only this project directory** (not all of `contribs/`).
+
+That combination plus the **duplicate `@react-navigation/native`** install is meant to raise the odds of
+hitting the real failure mode. It is still **not guaranteed** on every machine.
+
+To use **stock** Metro (often shows only the “healthy” banner):
+
+```sh
+yarn start:vanilla-metro
+```
+
+If you still see **`Unable to resolve module "index"`** (or similar):
+
+1. Stop every Metro / Expo dev server, then start again **from** `contribs/RnNavProviderRepro`
+   (`yarn start` or the command above).
+2. Ensure nothing else is bound to **8081** (or pass `--port` to both Metro and `run-ios` /
+   `run-android` so they match).
+3. Try `yarn start --reset-cache`.
+
+### iOS: pin Metro host/port (`jsLocation`)
+
+`ios/RnNavProviderRepro/AppDelegate.swift` reads **`RCTMetroHostPort`** from `Info.plist` (DEBUG only)
+and assigns **`RCTBundleURLProvider.sharedSettings().jsLocation`**, matching the usual fix when Metro
+runs on a non-default port (e.g. **8088**).
+
+- Default in this template: **`127.0.0.1:8088`** — start Metro with  
+  `yarn start --port 8088` (or align the plist value with whatever port you use).
+- For stock **8081**, remove the `RCTMetroHostPort` entry from `Info.plist` or set it to
+  **`127.0.0.1:8081`**.
 
 ## Run
 

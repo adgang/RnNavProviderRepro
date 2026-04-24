@@ -6,7 +6,6 @@
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ReactElement } from 'react';
-import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { readNavigationProviderProbe } from './src/NavigationProviderProbe';
@@ -28,31 +27,6 @@ function HomeScreen(): ReactElement {
 export default function App(): ReactElement {
   const probe = readNavigationProviderProbe();
 
-  useEffect(() => {
-    // #region agent log
-    fetch('http://127.0.0.1:7795/ingest/c023c20b-69ac-469b-a84c-0464e4ea5525', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Debug-Session-Id': '1b2ef7',
-      },
-      body: JSON.stringify({
-        sessionId: '1b2ef7',
-        location: 'App.tsx:useEffect',
-        message: 'NavigationProvider probe after mount',
-        data: {
-          typeofFromNative: probe.typeofFromNative,
-          typeofFromCore: probe.typeofFromCore,
-          sameReference: probe.sameReference,
-        },
-        timestamp: Date.now(),
-        runId: 'repro',
-        hypothesisId: 'H1-native-barrel-vs-core',
-      }),
-    }).catch(() => {});
-    // #endregion
-  }, [probe.sameReference, probe.typeofFromCore, probe.typeofFromNative]);
-
   return (
     <SafeAreaProvider>
       <View style={styles.banner} testID="probe-banner">
@@ -60,12 +34,23 @@ export default function App(): ReactElement {
           typeof NavigationProvider (from @react-navigation/native):{' '}
           {probe.typeofFromNative}
         </Text>
+        <Text style={styles.probeLine} testID="probe-native-alias">
+          typeof NavigationProvider (from native-repro-alias):{' '}
+          {probe.typeofFromNativeAlias}
+        </Text>
         <Text style={styles.probeLine} testID="probe-core">
           typeof NavigationProvider (from @react-navigation/core):{' '}
           {probe.typeofFromCore}
         </Text>
         <Text style={styles.probeLine} testID="probe-same-ref">
-          same reference: {String(probe.sameReference)}
+          native === core (same object): {String(probe.sameReference)} — usually
+          true when healthy.
+        </Text>
+        <Text style={styles.probeLine} testID="probe-same-ref-alias">
+          native === alias install (same object):{' '}
+          {String(probe.sameReferenceNativeVsAlias)} — true means Metro deduped
+          both specifiers to one module; false means two instances (riskier for
+          duplicate-react-style bugs).
         </Text>
       </View>
       <NavigationContainer>
