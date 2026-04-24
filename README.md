@@ -1,97 +1,58 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# RnNavProviderRepro
 
-# Getting Started
+Minimal React Native app to **demonstrate** a Metro / workspace edge case where
+`NavigationProvider` imported from `@react-navigation/native` can be **`undefined` at runtime**
+while the same symbol from `@react-navigation/core` is a function. Unpatched
+`@react-navigation/native-stack` (e.g. **7.14.11**) imports `NavigationProvider` from `native`,
+which can trigger a red box such as **invalid element type … expected a string … got: undefined**
+inside `SceneView` when the bad bundle wins.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Pinned versions
 
-## Step 1: Start Metro
+See `package.json`. Notably: `@react-navigation/native-stack` **7.14.11** (upstream line that
+re-exports from `@react-navigation/native`), `@react-navigation/native` **7.2.2**,
+`@react-navigation/core` **7.17.2**, `react-native-screens` **4.24.0**.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## What you should see
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **Healthy bundle:** top banner shows `typeof … (from @react-navigation/native): function`,
+  `same reference: true` (or false depending on deduping), and the stack **Home** screen works.
+- **Reproduced issue:** first line shows **`undefined`**, core is still **`function`**, then the app
+  may crash when native stack mounts.
+
+`src/NavigationProviderProbe.ts` performs the two imports and returns `typeof` plus reference equality.
+
+## Metro layout
+
+`metro.config.js` watches the **parent** `contribs/` folder, disables hierarchical lookup, and sets
+`nodeModulesPaths` / `extraNodeModules` similar to a small monorepo. That increases the chance the
+resolver hits the failure mode; if your machine shows `function` everywhere, try nesting the app
+deeper in a workspace or aligning versions with the project where you first saw the bug.
+
+## Run
+
+Prerequisites: [React Native environment](https://reactnative.dev/docs/set-up-your-environment).
 
 ```sh
-# Using npm
-npm start
-
-# OR using Yarn
+cd contribs/RnNavProviderRepro
+yarn install
 yarn start
 ```
 
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+In another terminal (after `pod install` in `ios/` on first clone for iOS):
 
 ```sh
-# Using npm
-npm run android
-
-# OR using Yarn
+yarn ios
+# or
 yarn android
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Tests
 
 ```sh
-bundle install
+yarn test
 ```
 
-Then, and every time you update your native dependencies, run:
+---
 
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+_Generated project shell and RN “Getting Started” tips: [reactnative.dev](https://reactnative.dev)._
